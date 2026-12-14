@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f5f0e6">
+<meta name="description" content="日本の伝統色を二つまぜて、できる色といちばん近い伝統色の名前にたどりつく。染料の重なりを想定した混色あそび。">
+<title>まぜいろ — 日本の伝統色を二つまぜる</title>
+<style>
+  :root{
+    --paper:#f5f0e6;
+    --ink:#26221c;
+    --ink-70:rgba(38,34,28,.7);
+    --ink-55:rgba(38,34,28,.55);
+    --line:rgba(38,34,28,.16);
+    --seal:#bf3a2b;
+    --mincho:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+    --gothic:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:var(--gothic);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* paper grain over everything — static, cheap */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.55;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  }
+  ::selection{background:var(--ink);color:var(--paper)}
+  button{font-family:inherit;cursor:pointer}
+  :focus-visible{outline:1.5px solid var(--ink);outline-offset:2px}
+
+  .wrap{width:min(1520px,100%);margin:0 auto;padding:0 clamp(16px,4vw,56px)}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:baseline;gap:clamp(12px,2.4vw,28px);flex-wrap:wrap;
+    padding-top:clamp(22px,3.4vh,34px);padding-bottom:clamp(16px,2.6vh,26px)}
+  h1{font-family:var(--mincho);font-weight:400;font-size:clamp(21px,2.6vw,27px);letter-spacing:.22em}
+  .seal{display:inline-block;width:9px;height:9px;background:var(--seal);margin-left:8px;transform:translateY(-8px)}
+  .intro{font-size:12.5px;line-height:2.1;color:var(--ink-70);letter-spacing:.06em;max-width:66ch;
+    margin-bottom:clamp(14px,2.6vh,26px)}
+  .intro b{font-weight:400;font-family:var(--mincho);border-bottom:1px solid rgba(38,34,28,.35);padding:0 1px}
+  #omakase{margin-left:auto;background:transparent;border:1px solid rgba(38,34,28,.3);border-radius:2px;
+    padding:7px 16px;font-size:12px;letter-spacing:.18em;color:var(--ink-70);transition:border-color .2s,background .2s}
+  #omakase:hover{border-color:var(--ink);background:rgba(38,34,28,.045)}
+
+  /* ---------- endpoint labels ---------- */
+  .ends{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:10px}
+  .end{display:flex;align-items:center;gap:9px;min-width:0}
+  .tag{flex:none;width:17px;height:17px;border:1px solid rgba(38,34,28,.4);border-radius:1px;
+    font-size:9.5px;line-height:15px;text-align:center;color:var(--ink-70)}
+  .endname{font-family:var(--mincho);font-size:clamp(14px,1.6vw,17px);letter-spacing:.12em;white-space:nowrap}
+  .endhex{font-family:var(--mono);font-size:10.5px;color:var(--ink-55);white-space:nowrap}
+  #swap{flex:none;background:transparent;border:1px solid var(--line);border-radius:2px;
+    padding:4px 12px;font-size:10.5px;letter-spacing:.16em;color:var(--ink-55);transition:border-color .2s,color .2s}
+  #swap:hover{border-color:rgba(38,34,28,.45);color:var(--ink)}
+
+  /* ---------- the dye band ---------- */
+  #band{position:relative;height:clamp(230px,36vh,430px);border:1px solid var(--line);border-radius:2px;
+    cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+  #mline{position:absolute;top:0;bottom:0;width:1.5px;background:rgba(38,34,28,.75);pointer-events:none}
+  #knob{position:absolute;top:50%;width:13px;height:13px;border-radius:50%;
+    background:transparent;border:1.5px solid var(--ink);box-shadow:0 0 0 2.5px var(--paper);
+    transform:translate(-50%,-50%);cursor:grab}
+  #knob:active{cursor:grabbing}
+
+  /* ---------- readout ---------- */
+  #readout{display:flex;justify-content:space-between;align-items:flex-end;gap:clamp(18px,4vw,60px);
+    flex-wrap:wrap;padding-top:clamp(20px,3.4vh,34px)}
+  .rlabel{font-size:10px;letter-spacing:.28em;color:var(--ink-55);margin-bottom:10px}
+  #namerow{display:flex;align-items:baseline;gap:clamp(10px,1.6vw,18px)}
+  #bigname{font-family:var(--mincho);font-weight:400;font-size:clamp(52px,9vw,116px);line-height:1;letter-spacing:.04em}
+  #yomi{font-family:var(--mincho);font-size:clamp(14px,1.8vw,18px);color:var(--ink-70);letter-spacing:.14em}
+  .hexrow{display:flex;align-items:center;gap:9px;margin-top:12px}
+  #chip{width:15px;height:15px;border-radius:1px;border:1px solid rgba(38,34,28,.2)}
+  #hextxt{font-family:var(--mono);font-size:12px;color:var(--ink-70);letter-spacing:.06em}
+  .rightblock{text-align:right;padding-bottom:6px}
+  #comp{font-family:var(--mono);font-size:12px;color:var(--ink-70);letter-spacing:.04em;margin-bottom:9px}
+  #ratiobar{display:flex;width:min(320px,52vw);height:8px;border-radius:1px;overflow:hidden;
+    border:1px solid rgba(38,34,28,.18);margin-left:auto}
+  #segA,#segB{height:100%;flex:none}
+  #deta{font-family:var(--mono);font-size:10px;color:var(--ink-55);margin-top:7px;letter-spacing:.06em}
+
+  /* ---------- palette shelves ---------- */
+  #shelves{margin-top:clamp(26px,5vh,54px);display:flex;flex-direction:column;gap:12px}
+  .shelf{display:flex;align-items:flex-start;gap:12px}
+  .shelf .tag{width:20px;height:20px;line-height:18px;font-size:11px}
+  .strip{display:flex;flex-wrap:wrap;gap:6px;padding:5px 2px}
+  .swatch{flex:none;width:34px;height:62px;border-radius:2px;border:1px solid rgba(38,34,28,.14);
+    position:relative;transition:transform .15s}
+  .swatch:hover{transform:translateY(-3px)}
+  .swatch span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    writing-mode:vertical-rl;font-family:var(--mincho);font-size:10px;letter-spacing:.14em;pointer-events:none}
+
+  /* ---------- footer ---------- */
+  footer{margin-top:clamp(24px,4.5vh,46px);border-top:1px solid var(--line);
+    padding-top:13px;padding-bottom:30px;font-size:10.5px;line-height:2;color:var(--ink-55);letter-spacing:.05em}
+
+  @media (max-width:640px){
+    #readout{align-items:flex-start;flex-direction:column}
+    .rightblock{text-align:left}
+    #ratiobar{margin-left:0}
+    .endhex{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .swatch{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>まぜいろ<span class="seal" aria-hidden="true"></span></h1>
+    <button id="omakase" type="button">おまかせ</button>
+  </header>
+
+  <p class="intro">81色の伝統色から<b>甲</b>と<b>乙</b>をえらび、帯をドラッグしてあらゆる比率でまぜます。
+  下の大きな字が、できた色にいちばん近い伝統色の名前しるします。染料が実際に重なるように計算しているので、藍と山吹は緑になり、胡粉だと白そのままで色が薄まります。</p>
+
+  <div class="ends">
+    <div class="end"><span class="tag">甲</span><span class="endname" id="nameA">—</span><span class="endhex" id="hexA"></span></div>
+    <button id="swap" type="button">入れかえ</button>
+    <div class="end"><span class="tag">乙</span><span class="endname" id="nameB">—</span><span class="endhex" id="hexB"></span></div>
+  </div>
+
+  <div id="band" aria-label="混合比。ドラッグまたは矢印キーで変えます">
+    <div id="mline"></div>
+    <div id="knob" role="slider" tabindex="0" aria-label="混合比"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+  </div>
+
+  <div id="readout">
+    <div>
+      <div class="rlabel">いちばん近い伝統色</div>
+      <div id="namerow"><span id="bigname">—</span><span id="yomi"></span></div>
+      <div class="hexrow"><span id="chip"></span><span id="hextxt"></span></div>
+    </div>
+    <div class="rightblock">
+      <div id="comp"></div>
+      <div id="ratiobar"><span id="segA"></span><span id="segB"></span></div>
+      <div id="deta"></div>
+    </div>
+  </div>
+
+  <div id="shelves">
+    <div class="shelf"><span class="tag">甲</span><div class="strip" id="stripA"></div></div>
+    <div class="shelf"><span class="tag">乙</span><div class="strip" id="stripB"></div></div>
+  </div>
+
+  <footer>
+    混色は染料の重なりを想定した単一定数 Kubelka–Munk 近似（青と黄が緑になる、という顔料の論理）。
+    近色判定は CIE Lab 上の ΔE(76)。色名・色値は公開データ「和の色」（250色）より81色を選定。よみは一般的な読みです。
+  </footer>
+
+</div>
+
+<script>
+"use strict";
+/* ================= data ================= */
+const CURATED = [{"n": "紅", "y": "べに", "h": "cb1b45"}, {"n": "紅梅", "y": "こうばい", "h": "e16b8c"}, {"n": "桜", "y": "さくら", "h": "fedfe1"}, {"n": "退紅", "y": "たいこう", "h": "f8c3cd"}, {"n": "桃", "y": "もも", "h": "f596aa"}, {"n": "鴇", "y": "とき", "h": "eea9a9"}, {"n": "蘇芳", "y": "すおう", "h": "8e354a"}, {"n": "今様", "y": "いまよう", "h": "d05a6e"}, {"n": "燕脂", "y": "えんじ", "h": "9f353a"}, {"n": "曙", "y": "あけぼの", "h": "f19483"}, {"n": "緋", "y": "ひ", "h": "cc543a"}, {"n": "紅緋", "y": "こうひ", "h": "f75c2f"}, {"n": "黄丹", "y": "きに", "h": "f05e1c"}, {"n": "洗朱", "y": "あらいしゅ", "h": "fb966e"}, {"n": "猩猩緋", "y": "しょうじょうひ", "h": "e83015"}, {"n": "鉛丹", "y": "えんたん", "h": "d75455"}, {"n": "弁柄", "y": "べんがら", "h": "9a5034"}, {"n": "代赭", "y": "たいしゃ", "h": "a36336"}, {"n": "山吹", "y": "やまぶき", "h": "ffb11b"}, {"n": "鬱金", "y": "うこん", "h": "efbb24"}, {"n": "籐黄", "y": "とうおう", "h": "ffc408"}, {"n": "玉子", "y": "たまご", "h": "f9bf45"}, {"n": "浅黄", "y": "あさぎ", "h": "fad689"}, {"n": "芥子", "y": "からし", "h": "caad5f"}, {"n": "菜の花", "y": "なのはな", "h": "f7d94c"}, {"n": "黄蘗", "y": "きはだ", "h": "fbe251"}, {"n": "刈安", "y": "かりやす", "h": "e9cd4c"}, {"n": "萌黄", "y": "もえぎ", "h": "7ba23f"}, {"n": "苗", "y": "なえ", "h": "86c166"}, {"n": "柳染", "y": "やなぎそめ", "h": "91ad70"}, {"n": "鶸", "y": "ひわ", "h": "bec23f"}, {"n": "苔", "y": "こけ", "h": "838a2d"}, {"n": "常磐", "y": "ときわ", "h": "1b813e"}, {"n": "若竹", "y": "わかたけ", "h": "5dac81"}, {"n": "緑青", "y": "りっしょう", "h": "24936e"}, {"n": "青竹", "y": "あおだけ", "h": "00896c"}, {"n": "白緑", "y": "びゃくろく", "h": "a8d8b9"}, {"n": "千歳緑", "y": "ちとせりょく", "h": "36563c"}, {"n": "松葉", "y": "まつば", "h": "42602d"}, {"n": "青磁", "y": "せいじ", "h": "69b0ac"}, {"n": "水浅葱", "y": "みずあさぎ", "h": "66bab7"}, {"n": "瓶覗", "y": "かめのぞき", "h": "a5dee4"}, {"n": "水", "y": "みず", "h": "81c7d4"}, {"n": "浅葱", "y": "あさぎ", "h": "33a6b8"}, {"n": "新橋", "y": "しんばし", "h": "0089a7"}, {"n": "藍", "y": "あい", "h": "0d5661"}, {"n": "空", "y": "そら", "h": "58b2dc"}, {"n": "勿忘草", "y": "わすれなぐさ", "h": "7db9de"}, {"n": "群青", "y": "ぐんじょう", "h": "51a8dd"}, {"n": "露草", "y": "つゆそう", "h": "2ea9df"}, {"n": "縹", "y": "はなだ", "h": "006284"}, {"n": "瑠璃", "y": "るり", "h": "005caf"}, {"n": "千草", "y": "ちぐさ", "h": "3a8fb7"}, {"n": "紺", "y": "こん", "h": "0f2540"}, {"n": "紺青", "y": "こんじょう", "h": "113285"}, {"n": "瑠璃紺", "y": "るりこん", "h": "0b346e"}, {"n": "鉄紺", "y": "てつこん", "h": "261e47"}, {"n": "紺桔梗", "y": "こんききょう", "h": "211e55"}, {"n": "藤", "y": "ふじ", "h": "8b81c3"}, {"n": "桔梗", "y": "ききょう", "h": "6a4c9c"}, {"n": "江戸紫", "y": "えどむらさき", "h": "77428d"}, {"n": "菖蒲", "y": "あやめ", "h": "6f3381"}, {"n": "菫", "y": "すみれ", "h": "66327c"}, {"n": "牡丹", "y": "ぼたん", "h": "c1328e"}, {"n": "躑躅", "y": "つつじ", "h": "e03c8a"}, {"n": "梅紫", "y": "うめむらさき", "h": "a8497a"}, {"n": "紅藤", "y": "べにふじ", "h": "b481bb"}, {"n": "白練", "y": "しらね", "h": "fcfaf2"}, {"n": "胡粉", "y": "ごふん", "h": "fffffb"}, {"n": "灰桜", "y": "はいざくら", "h": "d7c4bb"}, {"n": "銀鼠", "y": "ぎんねずみ", "h": "91989f"}, {"n": "利休鼠", "y": "ききゅうねずみ", "h": "707c74"}, {"n": "墨", "y": "すみ", "h": "1c1c1c"}, {"n": "黒", "y": "くろ", "h": "080808"}, {"n": "海老茶", "y": "えびちゃ", "h": "734338"}, {"n": "栗梅", "y": "くりうめ", "h": "904840"}, {"n": "胡桃", "y": "くるみ", "h": "947a6d"}, {"n": "焦茶", "y": "こげちゃ", "h": "563f2e"}, {"n": "煤竹", "y": "すすたけ", "h": "6e552f"}, {"n": "丁子茶", "y": "ちょうじちゃ", "h": "96632e"}, {"n": "黄土", "y": "こうど", "h": "b68e55"}]; // [{n:name, y:yomi, h:hex}]
+
+/* ================= color math ================= */
+const hex2rgb = h => { const s=h.replace("#",""); const p=i=>{const v=parseInt(s.substr(i,2),16); return isFinite(v)?v:0;};
+  return [p(0), p(2), p(4)]; };
+const lin = c => { c/=255; return c<=0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+const delin = c => { const v = c<=0.0031308 ? c*12.92 : 1.055*Math.pow(c,1/2.4)-0.055;
+                     return Math.round(Math.max(0,Math.min(1,v))*255); };
+const ksOf = R => { const r=Math.max(0.004,Math.min(1,R)); return (1-r)*(1-r)/(2*r); };
+const Rof  = ks => 1+ks-Math.sqrt(ks*ks+2*ks);
+
+/* single-constant Kubelka–Munk mix per channel: t=0 → A, t=1 → B */
+function kmMix(hA,hB,t){
+  const a=hex2rgb(hA), b=hex2rgb(hB);
+  let out="#";
+  for(let i=0;i<3;i++){
+    const ks=ksOf(lin(a[i]))*(1-t)+ksOf(lin(b[i]))*t;
+    out+=delin(Rof(ks)).toString(16).padStart(2,"0");
+  }
+  return out;
+}
+
+function rgb2lab(rgb){ // rgb = sRGB 0-255
+  const r=lin(rgb[0]), g=lin(rgb[1]), b=lin(rgb[2]);
+  let X=(0.4124*r+0.3576*g+0.1805*b)/0.95047,
+      Y=(0.2126*r+0.7152*g+0.0722*b),
+      Z=(0.0193*r+0.1192*g+0.9505*b)/1.08883;
+  const f=t=>t>0.008856 ? Math.cbrt(t) : (903.3*t+16)/116;
+  const fx=f(X), fy=f(Y), fz=f(Z);
+  return [116*fy-16, 500*(fx-fy), 200*(fy-fz)];
+}
+const dE76=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);
+
+CURATED.forEach(c=>{ c.rgb=hex2rgb(c.h); c.lab=rgb2lab(c.rgb); });
+
+function nearest(lab){
+  let best=null, bd=1e9;
+  for(const c of CURATED){ const d=dE76(lab,c.lab); if(d<bd){bd=d;best=c;} }
+  return {c:best, d:bd};
+}
+
+/* ================= state ================= */
+const byName = n => CURATED.find(c=>c.n===n);
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let A = byName("藍"), B = byName("山吹");   // slot colors (data objects)
+let t = 0.5;                                // mix position: 0=A … 1=B
+let dispA = A.h, dispB = B.h;               // displayed (tweened) hexes
+let tweenId = null;
+
+const $ = id => document.getElementById(id);
+const band=$("band"), mline=$("mline"), knob=$("knob");
+
+/* ================= rendering ================= */
+function paintBand(){
+  const stops=[];
+  for(let i=0;i<=32;i++){ const s=i/32;
+    stops.push(kmMix(dispA,dispB,s)+" "+(s*100).toFixed(1)+"%"); }
+  band.style.background=`linear-gradient(90deg, ${stops.join(",")})`;
+}
+function placeMarker(){
+  const p=(t*100).toFixed(2)+"%";
+  mline.style.left=p; knob.style.left=p;
+  const pa=Math.round((1-t)*100), pb=100-pa;
+  knob.setAttribute("aria-valuenow", String(pa));
+  knob.setAttribute("aria-valuetext", `${A.n} ${pa}%、${B.n} ${pb}%`);
+}
+function updateReadout(){
+  const mix=kmMix(dispA,dispB,t);
+  const {c,d}=nearest(rgb2lab(hex2rgb(mix)));
+  $("bigname").textContent=c.n;
+  $("yomi").textContent=c.y;
+  $("chip").style.background=mix;
+  $("hextxt").textContent=mix.toUpperCase();
+  const pa=Math.round((1-t)*100), pb=100-pa;
+  $("comp").textContent=`${A.n} ${pa} : ${pb} ${B.n}`;
+  $("segA").style.width=(pa)+"%"; $("segA").style.background="#"+A.h;
+  $("segB").style.width=(pb)+"%"; $("segB").style.background="#"+B.h;
+  $("deta").textContent=`混色 ${mix.toUpperCase()} ／ 最接近 ${c.n} #${c.h.toUpperCase()}（ΔE ${d.toFixed(1)}）`;
+  $("nameA").textContent=A.n; $("hexA").textContent="#"+A.h.toUpperCase();
+  $("nameB").textContent=B.n; $("hexB").textContent="#"+B.h.toUpperCase();
+}
+function markActive(){
+  document.querySelectorAll(".swatch").forEach(b=>{
+    const on = b.dataset.slot==="a" ? b.dataset.hex===A.h : b.dataset.hex===B.h;
+    b.style.boxShadow=on?"inset 0 0 0 2px rgba(38,34,28,.55)":"";
+  });
+}
+function renderAll(){ paintBand(); placeMarker(); updateReadout(); markActive(); }
+
+/* ================= slot changes (tweened) ================= */
+function setSlot(slot, colorObj){
+  if(slot==="a") A=colorObj; else B=colorObj;
+  const fromA=dispA, fromB=dispB, toA=A.h, toB=B.h;
+  if(tweenId) cancelAnimationFrame(tweenId);
+  // labels & ratio reflect the target immediately (don't wait for animation frames)
+  $("nameA").textContent=A.n; $("hexA").textContent="#"+A.h.toUpperCase();
+  $("nameB").textContent=B.n; $("hexB").textContent="#"+B.h.toUpperCase();
+  const pa0=Math.round((1-t)*100);
+  $("comp").textContent=`${A.n} ${pa0} : ${100-pa0} ${B.n}`;
+  $("segA").style.width=pa0+"%"; $("segA").style.background="#"+A.h;
+  $("segB").style.width=(100-pa0)+"%"; $("segB").style.background="#"+B.h;
+  if(REDUCED || (fromA===toA && fromB===toB)){ dispA=toA; dispB=toB; renderAll(); return; }
+  const fa=hex2rgb(fromA), ta=hex2rgb(toA), fb=hex2rgb(fromB), tb=hex2rgb(toB);
+  const t0=performance.now(), DUR=340;
+  const hexc=v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0");
+  const step=now=>{
+    let k=Math.max(0,Math.min(1,(now-t0)/DUR)); // clamp: rAF timestamps can lag t0
+    const e=k<.5 ? 4*k*k*k : 1-Math.pow(-2*k+2,3)/2; // easeInOutCubic
+    dispA="#"+fa.map((v,i)=>hexc(v+(ta[i]-v)*e)).join(""); // sRGB crossfade
+    dispB="#"+fb.map((v,i)=>hexc(v+(tb[i]-v)*e)).join("");
+    renderAll();
+    if(k<1) tweenId=requestAnimationFrame(step); else tweenId=null;
+  };
+  tweenId=requestAnimationFrame(step);
+}
+
+/* ================= band interaction ================= */
+function setT(clientX){
+  const r=band.getBoundingClientRect();
+  t=Math.max(0,Math.min(1,(clientX-r.left)/r.width));
+  placeMarker(); updateReadout();
+}
+let dragging=false;
+band.addEventListener("pointerdown", e=>{
+  dragging=true; band.setPointerCapture(e.pointerId); setT(e.clientX); e.preventDefault();
+});
+band.addEventListener("pointermove", e=>{ if(dragging) setT(e.clientX); });
+band.addEventListener("pointerup",   ()=>{ dragging=false; });
+band.addEventListener("pointercancel",()=>{ dragging=false; });
+knob.addEventListener("keydown", e=>{
+  const step=e.shiftKey?0.1:0.01;
+  if(e.key==="ArrowLeft"||e.key==="ArrowDown"){ t=Math.max(0,t-step); }
+  else if(e.key==="ArrowRight"||e.key==="ArrowUp"){ t=Math.min(1,t+step); }
+  else if(e.key==="Home"){ t=0; } else if(e.key==="End"){ t=1; }
+  else return;
+  e.preventDefault(); placeMarker(); updateReadout();
+});
+
+/* ================= shelves ================= */
+function buildStrip(el, slot){
+  for(const c of CURATED){
+    const b=document.createElement("button");
+    b.type="button"; b.className="swatch"; b.style.background="#"+c.h; b.dataset.hex=c.h; b.dataset.slot=slot;
+    b.setAttribute("aria-label",`${slot==="a"?"甲":"乙"}に${c.n}（${c.y}）を設定`);
+    const lum=0.2126*lin(c.rgb[0])+0.7152*lin(c.rgb[1])+0.0722*lin(c.rgb[2]);
+    const s=document.createElement("span");
+    s.textContent=c.n;
+    s.style.color = lum>0.3 ? "rgba(38,34,28,.82)" : "rgba(245,240,230,.9)";
+    b.appendChild(s);
+    b.addEventListener("click",()=>setSlot(slot,c));
+    el.appendChild(b);
+  }
+}
+buildStrip($("stripA"),"a");
+buildStrip($("stripB"),"b");
+
+/* ================= buttons ================= */
+$("swap").addEventListener("click",()=>{ const a=A; A=B; B=a; setSlot("a",A); setSlot("b",B); });
+$("omakase").addEventListener("click",()=>{
+  let i=Math.floor(Math.random()*CURATED.length), j=Math.floor(Math.random()*CURATED.length);
+  if(i===j) j=(j+1)%CURATED.length;
+  setSlot("a",CURATED[i]); setSlot("b",CURATED[j]);
+});
+
+/* ================= init ================= */
+renderAll();
+</script>
+</body>
+</html>
