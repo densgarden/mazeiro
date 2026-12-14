@@ -6,7 +6,7 @@
 - 帯をドラッグしてあらゆる比率で混合 — 染料が実際に重なる方式(単一定数 Kubelka–Munk 近似)なので、藍×山吹は緑になる
 - できた色に CIE Lab ΔE(76) で「いちばん近い伝統色の名前」を表示
 
-▶ **https://kyts008.github.io/mazeiro/**
+▶ [**https://densgarden.github.io/mazeiro/**](https://densgarden.github.io/mazeiro/)
 
 ---
 
